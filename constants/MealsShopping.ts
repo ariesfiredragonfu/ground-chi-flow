@@ -12,7 +12,7 @@ export const AGE_REVERSAL_MEAL_PLAN = [
     label: 'Day 1',
     breakfast: 'Oatmeal (1/2 cup oats) with 1 tbsp chia seeds, 1/4 cup elderberries, 1 tbsp ghee.',
     lunch: 'Lentil soup (1/2 cup cooked lentils) with 1 tsp grated turmeric root, 1 sliced apple.',
-    dinner: 'Sautéed greens (your stash) with 1 tbsp butter, 1/4 cup sauerkraut, 1 cup red grapes.',
+    dinner: 'Sautéed leafy greens (whatever you have on hand) with 1 tbsp butter, 1/4 cup sauerkraut, 1 cup red grapes.',
     snack: '1 oz dark chocolate, 1 cup Rhodiola tea.',
   },
   {
@@ -71,7 +71,7 @@ export const AGE_REVERSAL_MEAL_PLAN = [
 
 // Shopping list for 7-Day Anti-Aging Meal Plan
 export const AGE_REVERSAL_SHOPPING = [
-  { category: 'Produce', items: ['Oats', 'Chia seeds', 'Elderberries', 'Green bananas', 'Onions', 'Apples', 'Red grapes', 'Leafy greens (your stash)', 'Turmeric root'] },
+  { category: 'Produce', items: ['Oats', 'Chia seeds', 'Elderberries', 'Green bananas', 'Onions', 'Apples', 'Red grapes', 'Leafy greens (any kind)', 'Turmeric root'] },
   { category: 'Protein', items: ['Lentils', 'Chicken or tofu'] },
   { category: 'Fermented', items: ['Sauerkraut'] },
   { category: 'Fats', items: ['Ghee', 'Butter'] },

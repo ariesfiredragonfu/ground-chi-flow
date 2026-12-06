@@ -19,7 +19,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
-import { sendToAgent, isBridgeConfigured, getBridgeUrlForDisplay, fetchCoachTts } from '../../lib/grokBridge';
+import { useRouter } from 'expo-router';
+import {
+  sendToAgent,
+  isBridgeConfigured,
+  fetchCoachTts,
+  toFriendlyCoachError,
+  COACH_UNAVAILABLE_MESSAGE,
+  COACH_VOICE_UNAVAILABLE_MESSAGE,
+} from '../../lib/grokBridge';
 import type { ChatMessage } from '../../lib/grokBridge';
 import { buildCoachSystemPrompt } from '../../constants/AgentPrompt';
 import { COACH_PERSONAS, COACH_VOICES } from '../../constants/coachPreferences';
@@ -41,6 +49,8 @@ export default function AgentScreen() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [coachResting, setCoachResting] = useState(false);
+  const router = useRouter();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
@@ -119,8 +129,7 @@ export default function AgentScreen() {
         }
       });
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Could not play voice';
-      setError(msg);
+      setError(toFriendlyCoachError(e, COACH_VOICE_UNAVAILABLE_MESSAGE));
     } finally {
       setTtsLoadingId(null);
     }
@@ -141,7 +150,8 @@ export default function AgentScreen() {
     setMessages((prev) => [...prev, userRow]);
 
     if (!bridgeOk) {
-      setError('Agent is not configured. Set EXPO_PUBLIC_GROK_BRIDGE_URL in .env (e.g. https://grok.howell-forge.com).');
+      toFriendlyCoachError(new Error('Coach bridge URL is not configured (EXPO_PUBLIC_GROK_BRIDGE_URL).'));
+      setCoachResting(true);
       return;
     }
 
@@ -161,24 +171,17 @@ export default function AgentScreen() {
       ];
 
       const reply = await sendToAgent(chatHistory);
+      setCoachResting(false);
 
       setMessages((prev) => [
         ...prev,
         { id: `assistant-${Date.now()}`, role: 'assistant', content: reply },
       ]);
     } catch (e: unknown) {
-      const raw = e instanceof Error ? e.message : 'Something went wrong.';
-      const isNetwork =
-        typeof raw === 'string' &&
-        (raw.toLowerCase().includes('network') ||
-          raw.toLowerCase().includes('failed to fetch') ||
-          raw.toLowerCase().includes('connection') ||
-          raw.toLowerCase().includes('timeout'));
-      setError(
-        isNetwork
-          ? "Can't reach the Coach right now. The app needs the Grok bridge to be reachable. If you use the web app, open it in the browser and refresh so it uses the latest bridge URL (e.g. Railway). On a phone, try the web version in the browser. Lab results: Blood Work tab → \"Paste lab results\"."
-          : raw
-      );
+      // Any failure (model key missing/out of quota, bridge down, network) gets the same
+      // friendly notice; the raw error is logged to the console only.
+      toFriendlyCoachError(e);
+      setCoachResting(true);
     } finally {
       setLoading(false);
     }
@@ -199,9 +202,6 @@ export default function AgentScreen() {
           </View>
           <Text style={styles.headerSub}>
             Ask about diet, exercise, meditation, herbs, or how to use the app.
-          </Text>
-          <Text style={styles.bridgeUrl} numberOfLines={1}>
-            Bridge: {getBridgeUrlForDisplay()}
           </Text>
           {prefsReady ? (
             <>
@@ -307,6 +307,22 @@ export default function AgentScreen() {
             </View>
           )}
 
+          {coachResting && !loading ? (
+            <View style={styles.restingWrap}>
+              <View style={styles.restingRow}>
+                <Ionicons name="leaf-outline" size={18} color={Colors.primary} />
+                <Text style={styles.restingText}>{COACH_UNAVAILABLE_MESSAGE}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.restingBtn}
+                onPress={() => router.push('/(tabs)/routines')}
+                accessibilityRole="button"
+              >
+                <Text style={styles.restingBtnText}>Go to Routines</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           {error ? (
             <View style={styles.errorWrap}>
               <Ionicons name="alert-circle-outline" size={18} color={Colors.error} />
@@ -371,7 +387,26 @@ const styles = StyleSheet.create({
   headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   headerTitle: { fontSize: 20, fontWeight: '800', color: Colors.textPrimary },
   headerSub: { fontSize: 13, color: Colors.textSecondary },
-  bridgeUrl: { fontSize: 11, color: Colors.textMuted, marginTop: 4 },
+  restingWrap: {
+    backgroundColor: Colors.bgCard,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 4,
+    marginBottom: 12,
+    gap: 10,
+  },
+  restingRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  restingText: { flex: 1, fontSize: 14, lineHeight: 20, color: Colors.textPrimary },
+  restingBtn: {
+    alignSelf: 'flex-start',
+    backgroundColor: Colors.primary,
+    borderRadius: 18,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  restingBtnText: { color: Colors.white, fontSize: 13, fontWeight: '700' },
   pickerLabel: { fontSize: 11, fontWeight: '600', color: Colors.textMuted, marginTop: 10, marginBottom: 6 },
   pickerRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   pickerChip: {

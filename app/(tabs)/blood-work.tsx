@@ -1,7 +1,8 @@
 /**
  * Blood Work & Biomarkers screen
  *
- * Current state: Placeholder with mock data entries.
+ * Ships with a few sample entries (savedAt === '') so the screen isn't empty; they are labelled
+ * "Sample" in the UI and a visitor's own entry for a marker always wins over the sample.
  *
  * Planned features (comments show integration points):
  *  - Import Function Health panel results (CSV/JSON upload)
@@ -38,7 +39,8 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors } from '../../constants/Colors';
 import { parseLabText, type ParsedLabResult } from '../../lib/parseLabText';
-import { isBridgeConfigured } from '../../lib/grokBridge';
+import SampleBadge from '../../components/SampleBadge';
+import { isBridgeConfigured, toFriendlyCoachError, LAB_IMPORT_UNAVAILABLE_MESSAGE } from '../../lib/grokBridge';
 
 const STORAGE_KEY = 'blood_work_entries';
 
@@ -124,7 +126,7 @@ interface BiomarkerEntry {
   savedAt: string;
 }
 
-// Mock data to show the UI in action
+// Sample data to show the UI in action. Labelled "Sample" wherever shown.
 const MOCK_ENTRIES: BiomarkerEntry[] = [
   { key: 'hrv', value: '65', date: '2026-02-20', notes: 'Post meditation, morning', savedAt: '' },
   { key: 'homocysteine', value: '9.2', date: '2026-02-15', notes: 'Function Health panel', savedAt: '' },
@@ -202,7 +204,7 @@ export default function BloodWorkScreen() {
     const text = pastedText.trim();
     if (!text || importing) return;
     if (!bridgeConfigured) {
-      setImportError('Import uses the Health Coach. Set EXPO_PUBLIC_GROK_BRIDGE_URL in .env.');
+      setImportError(LAB_IMPORT_UNAVAILABLE_MESSAGE);
       return;
     }
     setImportError(null);
@@ -228,15 +230,23 @@ export default function BloodWorkScreen() {
       setPasteModalVisible(false);
       Alert.alert('Imported 🔬', `${parsed.length} biomarker(s) added from your pasted text.`);
     } catch (e: unknown) {
-      setImportError(e instanceof Error ? e.message : 'Import failed. Try again.');
+      setImportError(toFriendlyCoachError(e, LAB_IMPORT_UNAVAILABLE_MESSAGE));
     } finally {
       setImporting(false);
     }
   };
 
   // Get the most recent entry for a given biomarker key
-  const latestEntry = (key: string) =>
-    entries.filter((e) => e.key === key).sort((a, b) => b.date.localeCompare(a.date))[0];
+  // Prefer the visitor's own entries; fall back to sample data only when they have none for this marker.
+  const isSampleEntry = (e: BiomarkerEntry) => !e.savedAt;
+  const latestEntry = (key: string) => {
+    const forKey = entries.filter((e) => e.key === key).sort((a, b) => b.date.localeCompare(a.date));
+    return forKey.find((e) => !isSampleEntry(e)) ?? forKey[0];
+  };
+  const showingSamples = BIOMARKERS.some((m) => {
+    const l = latestEntry(m.key);
+    return l ? isSampleEntry(l) : false;
+  });
 
   if (loading) {
     return (
@@ -287,6 +297,14 @@ export default function BloodWorkScreen() {
 
         {/* ── Biomarker Cards ────────────────────────────────── */}
         <Text style={styles.sectionTitle}>Biomarker Overview</Text>
+        {showingSamples ? (
+          <View style={styles.sampleNote}>
+            <SampleBadge />
+            <Text style={styles.sampleNoteText}>
+              Values marked Sample are example numbers, not your results. Add your own with Add Manual Entry.
+            </Text>
+          </View>
+        ) : null}
         {BIOMARKERS.map((marker) => {
           const latest = latestEntry(marker.key);
           return (
@@ -315,7 +333,7 @@ export default function BloodWorkScreen() {
                 <Ionicons name="checkmark-circle-outline" size={13} color={Colors.primary} />
                 <Text style={styles.optimalText}>Optimal: {marker.optimalRange}</Text>
                 {latest && (
-                  <Text style={styles.lastDate}>  ·  {latest.date}</Text>
+                  <Text style={styles.lastDate}>  ·  {isSampleEntry(latest) ? 'Sample' : latest.date}</Text>
                 )}
               </View>
             </View>
@@ -564,6 +582,8 @@ const styles = StyleSheet.create({
   markerDesc: { color: Colors.textSecondary, fontSize: 12, lineHeight: 17, marginBottom: 8 },
   optimalRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   optimalText: { color: Colors.primary, fontSize: 12 },
+  sampleNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' },
+  sampleNoteText: { flex: 1, minWidth: 180, color: Colors.textSecondary, fontSize: 12, lineHeight: 17 },
   lastDate: { color: Colors.textMuted, fontSize: 12 },
 
   infoCard: {

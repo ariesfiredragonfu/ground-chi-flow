@@ -27,8 +27,9 @@ import Constants from 'expo-constants';
 import { useAuth } from '../../context/AuthContext';
 import { Colors } from '../../constants/Colors';
 import { firebaseAvailable } from '../../lib/firebase';
-import { getBridgeUrlForDisplay } from '../../lib/grokBridge';
 import { HERO_BANNER, MEDICAL_DISCLAIMER } from '../../constants/DisclaimerResources';
+import { TRIAL_COPY } from '../../constants/Plans';
+import TrialBanner from '../../components/TrialBanner';
 import { useRouter } from 'expo-router';
 
 export default function LoginScreen() {
@@ -104,7 +105,13 @@ export default function LoginScreen() {
       ? String(Constants.nativeBuildVersion)
       : null;
   const buildLabel = nativeBuild ? `build ${nativeBuild}` : Platform.OS === 'web' ? 'web' : 'dev';
-  const bridgeHost = getBridgeUrlForDisplay().replace(/^https?:\/\//, '');
+
+  // Build / backend diagnostics go to the console only; they are not shown to visitors.
+  React.useEffect(() => {
+    console.info(
+      `[GroundChiFlow] v${appVersion} (${buildLabel}) · account backend: ${firebaseAvailable ? 'ready' : 'config missing'}`
+    );
+  }, [appVersion, buildLabel]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -127,6 +134,8 @@ export default function LoginScreen() {
           <Text style={styles.taglineSub}>
             Nervous system · Breathwork · Gut · Nutrition · Longevity
           </Text>
+
+          <TrialBanner style={styles.trialBanner} />
 
           {/* Card */}
           <View style={styles.card}>
@@ -200,6 +209,7 @@ export default function LoginScreen() {
                     secureTextEntry={!showPassword}
                   />
                 </View>
+                <Text style={styles.sameEmailNote}>{TRIAL_COPY.sameEmail}</Text>
               </>
             )}
 
@@ -246,10 +256,6 @@ export default function LoginScreen() {
           <Text style={styles.footer}>
             Your data stays private. 🔒
           </Text>
-          <Text style={styles.buildInfo} selectable>
-            v{appVersion} ({buildLabel}) · {firebaseAvailable ? 'Account: ready' : 'Account: config missing'}{' '}
-            · Coach: {bridgeHost}
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -291,6 +297,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 32,
   },
+  trialBanner: { marginBottom: 16 },
+  sameEmailNote: { color: Colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 8, marginBottom: 4 },
   card: {
     backgroundColor: Colors.bgCard,
     borderRadius: 20,
