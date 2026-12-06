@@ -28,6 +28,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Colors } from '../../constants/Colors';
 import { firebaseAvailable } from '../../lib/firebase';
 import { HERO_BANNER, MEDICAL_DISCLAIMER } from '../../constants/DisclaimerResources';
+import { TRIAL_COPY } from '../../constants/Plans';
+import TrialBanner from '../../components/TrialBanner';
 import { useRouter } from 'expo-router';
 
 export default function LoginScreen() {
@@ -133,6 +135,8 @@ export default function LoginScreen() {
             Nervous system · Breathwork · Gut · Nutrition · Longevity
           </Text>
 
+          <TrialBanner style={styles.trialBanner} />
+
           {/* Card */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
@@ -205,6 +209,7 @@ export default function LoginScreen() {
                     secureTextEntry={!showPassword}
                   />
                 </View>
+                <Text style={styles.sameEmailNote}>{TRIAL_COPY.sameEmail}</Text>
               </>
             )}
 
@@ -292,6 +297,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginBottom: 32,
   },
+  trialBanner: { marginBottom: 16 },
+  sameEmailNote: { color: Colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 8, marginBottom: 4 },
   card: {
     backgroundColor: Colors.bgCard,
     borderRadius: 20,

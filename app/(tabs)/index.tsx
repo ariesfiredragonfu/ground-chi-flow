@@ -26,6 +26,7 @@ import MetricCard from '../../components/MetricCard';
 import ProgressCircle from '../../components/ProgressCircle';
 import LogVitalsModal from '../../components/LogVitalsModal';
 import SampleBadge from '../../components/SampleBadge';
+import TrialBanner from '../../components/TrialBanner';
 import { Colors } from '../../constants/Colors';
 import { DISCLAIMER, HERO_BANNER } from '../../constants/DisclaimerResources';
 import { useVitals } from '../../hooks/useHealthData';
@@ -88,6 +89,9 @@ export default function DashboardScreen() {
           <Text style={styles.heroHeadline}>{HERO_BANNER.headline}</Text>
           <Text style={styles.heroSubline}>{HERO_BANNER.subline}</Text>
         </View>
+
+        {/* ── Free trial / plans ─────────────────────────────────── */}
+        <TrialBanner style={styles.trialBanner} />
 
         {/* ── Disclaimer / Before You Begin ─────────────────────── */}
         <TouchableOpacity
@@ -282,6 +286,8 @@ const styles = StyleSheet.create({
   },
   heroHeadline: { fontSize: 15, fontWeight: '800', color: Colors.textPrimary, marginBottom: 4 },
   heroSubline: { fontSize: 12, color: Colors.textSecondary, lineHeight: 18 },
+
+  trialBanner: { marginBottom: 12 },
 
   disclaimerCard: {
     flexDirection: 'row',
