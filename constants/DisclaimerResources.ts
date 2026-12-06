@@ -23,7 +23,7 @@ Always consult a qualified healthcare provider before starting or changing exerc
 
 export const DISCLAIMER = {
   title: 'Before You Begin',
-  body: `This system is for advanced-stage beginner rehab and beyond. It is not for complete beginners or those with acute injury.
+  body: `This system is for people who have finished the early stages of rehab, and beyond. It is not for complete beginners or those with acute injury.
 
 If you have a back injury: Start with Core Balance (floor only) first. Complete that program before progressing here.
 

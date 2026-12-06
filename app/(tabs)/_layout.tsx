@@ -8,13 +8,13 @@ import {
   MaterialTopTabNavigationOptions,
 } from '@react-navigation/material-top-tabs';
 import { withLayoutContext } from 'expo-router';
-import { useRouter } from 'expo-router';
+import { useRouter, usePathname } from 'expo-router';
 import type { ParamListBase, TabNavigationState } from '@react-navigation/native';
 import type { MaterialTopTabNavigationEventMap } from '@react-navigation/material-top-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef } from 'react';
-import { Animated, PanResponder, TouchableOpacity, StyleSheet } from 'react-native';
+import { Animated, PanResponder, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Audio } from 'expo-av';
 import { Colors } from '../../constants/Colors';
@@ -30,9 +30,39 @@ const MaterialTopTabs = withLayoutContext<
   MaterialTopTabNavigationEventMap
 >(Navigator);
 
+// Below this width the 7 tabs don't fit evenly, so the bar scrolls and each tab sizes to its label.
+const SCROLL_TABS_BELOW_WIDTH = 820;
+
+// The floating Coach bubble is hidden where it would sit on top of controls
+// (Coach's own send button, Routines' Breathwork/Meditation Start/Stop buttons).
+const HIDE_COACH_BUBBLE_ON = ['/agent', '/routines'];
+
+/**
+ * Web only: the tab pager clips its off-screen pages with overflow:hidden, but the browser can still
+ * scroll that container sideways (focus, find-in-page, scrollIntoView), leaving the visible page
+ * shifted ("ood morning"). Snap any such hidden-overflow container back to scrollLeft 0.
+ */
+function usePreventPagerDrift() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onScroll = (e: Event) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || el.scrollLeft === 0) return;
+      if (window.getComputedStyle(el).overflowX === 'hidden') el.scrollLeft = 0;
+    };
+    document.addEventListener('scroll', onScroll, true);
+    return () => document.removeEventListener('scroll', onScroll, true);
+  }, []);
+}
+
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const pathname = usePathname();
+  const { width } = useWindowDimensions();
+  const scrollTabs = width < SCROLL_TABS_BELOW_WIDTH;
+  const showCoachBubble = !HIDE_COACH_BUBBLE_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  usePreventPagerDrift();
   const bubblePan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const greetingSoundRef = useRef<Audio.Sound | null>(null);
   const bubblePanResponder = useRef(
@@ -94,7 +124,7 @@ export default function TabLayout() {
     <>
       <MaterialTopTabs
         screenOptions={{
-          tabBarScrollEnabled: true,
+          tabBarScrollEnabled: scrollTabs,
           tabBarStyle: {
             backgroundColor: Colors.bgCard,
             borderBottomWidth: 1,
@@ -105,7 +135,9 @@ export default function TabLayout() {
           tabBarActiveTintColor: Colors.primary,
           tabBarInactiveTintColor: Colors.textMuted,
           tabBarLabelStyle: { fontSize: 12, fontWeight: '600', textTransform: 'none' },
-          tabBarItemStyle: { paddingHorizontal: 12 },
+          // Default scrollable tab width is ~40% of the screen, which pushed tabs 4-7 off-screen even on
+          // desktop. Size to the label when scrolling; share the width evenly when everything fits.
+          tabBarItemStyle: scrollTabs ? { width: 'auto', paddingHorizontal: 12 } : { paddingHorizontal: 4 },
         }}
       >
         <MaterialTopTabs.Screen
@@ -137,6 +169,7 @@ export default function TabLayout() {
           options={{ title: 'Resources', tabBarIcon: ({ color }) => <Ionicons name="library-outline" size={18} color={color} /> }}
         />
       </MaterialTopTabs>
+      {showCoachBubble ? (
       <Animated.View
         style={[
           styles.coachBubbleWrap,
@@ -152,6 +185,7 @@ export default function TabLayout() {
           <Ionicons name="chatbubbles" size={24} color={Colors.white} />
         </TouchableOpacity>
       </Animated.View>
+      ) : null}
     </>
   );
 }

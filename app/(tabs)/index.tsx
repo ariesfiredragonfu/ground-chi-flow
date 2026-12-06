@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import MetricCard from '../../components/MetricCard';
 import ProgressCircle from '../../components/ProgressCircle';
 import LogVitalsModal from '../../components/LogVitalsModal';
+import SampleBadge from '../../components/SampleBadge';
 import { Colors } from '../../constants/Colors';
 import { DISCLAIMER, HERO_BANNER } from '../../constants/DisclaimerResources';
 import { useVitals } from '../../hooks/useHealthData';
@@ -38,11 +39,12 @@ const TODAY = new Date().toLocaleDateString('en-US', {
 
 const todayKey = () => new Date().toISOString().slice(0, 10);
 
+// Example values shown until the visitor logs their own vitals. Always labelled "Sample data" in the UI.
 const MOCK_METRICS = {
-  hrv: { value: 65, unit: 'ms', trend: 'up' as const, trendLabel: '+4 vs yesterday' },
+  hrv: { value: 65, unit: 'ms', trend: 'neutral' as const, trendLabel: 'Sample' },
   coherence: { label: 'High', percentage: 82 },
   energy: { value: 8, outOf: 10 },
-  sleep: { value: 7.2, unit: 'hrs', trend: 'neutral' as const },
+  sleep: { value: 7.2, unit: 'hrs', trend: 'neutral' as const, trendLabel: 'Sample' },
   stress: { label: 'Low', percentage: 28 },
   breathworkStreak: 5,
 };
@@ -64,6 +66,10 @@ export default function DashboardScreen() {
   const vitals = vitalsByDate[today];
 
   const displayName = devBypass ? 'Guest' : (user?.email?.split('@')[0] ?? 'Friend');
+  const hour = new Date().getHours();
+  const greetingWord = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  // True when nothing has been logged today, so every number below is example data.
+  const isSample = !vitals;
 
   const hrvValue = vitals?.hrv ?? MOCK_METRICS.hrv.value;
   const sleepValue = vitals?.sleepHrs ?? MOCK_METRICS.sleep.value;
@@ -104,7 +110,7 @@ export default function DashboardScreen() {
         {/* ── Header ─────────────────────────────────────────────── */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>Good morning, {displayName} 🌿</Text>
+            <Text style={styles.greeting}>{`${greetingWord}, ${displayName} 🌿`}</Text>
             <Text style={styles.date}>{TODAY}</Text>
           </View>
           <TouchableOpacity onPress={signOut} style={styles.signOutBtn}>
@@ -116,12 +122,17 @@ export default function DashboardScreen() {
         <View style={styles.insightBanner}>
           <Ionicons name="information-circle-outline" size={18} color={Colors.secondary} />
           <Text style={styles.insightText}>
-            {getHRVInsight(hrvValue)}
+            {isSample
+              ? 'These are sample numbers so you can see how the dashboard works. Tap Quick Log to enter your own HRV, sleep, energy and stress.'
+              : getHRVInsight(hrvValue)}
           </Text>
         </View>
 
         {/* ── Primary Rings ──────────────────────────────────────── */}
-        <Text style={styles.sectionTitle}>Today's Vitals</Text>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={[styles.sectionTitle, styles.sectionTitleInline]}>Today's Vitals</Text>
+          {isSample ? <SampleBadge /> : null}
+        </View>
         <View style={styles.ringsRow}>
           <View style={styles.ringItem}>
             <ProgressCircle
@@ -176,6 +187,7 @@ export default function DashboardScreen() {
             value={String(sleepValue)}
             unit="hrs"
             trend={vitals?.sleepHrs != null ? 'neutral' : MOCK_METRICS.sleep.trend}
+            trendLabel={vitals?.sleepHrs != null ? 'Logged' : MOCK_METRICS.sleep.trendLabel}
           />
         </View>
 
@@ -183,11 +195,12 @@ export default function DashboardScreen() {
         <View style={styles.streakCard}>
           <Ionicons name="flame-outline" size={24} color={Colors.warning} />
           <View style={styles.streakText}>
+            <SampleBadge style={styles.streakBadge} />
             <Text style={styles.streakTitle}>
               🔥 {MOCK_METRICS.breathworkStreak}-Day Breathwork Streak
             </Text>
             <Text style={styles.streakSub}>
-              Keep it up! Head to Routines to log today's session.
+              Example of the streak view. Head to Routines to start today's session.
             </Text>
           </View>
         </View>
@@ -309,6 +322,13 @@ const styles = StyleSheet.create({
   },
   insightText: { color: Colors.textPrimary, fontSize: 13, flex: 1, lineHeight: 18 },
 
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  sectionTitleInline: { marginBottom: 0 },
   sectionTitle: {
     color: Colors.textSecondary,
     fontSize: 12,
@@ -340,6 +360,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   streakText: { flex: 1 },
+  streakBadge: { marginBottom: 4 },
   streakTitle: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
   streakSub: { color: Colors.textSecondary, fontSize: 12, marginTop: 2 },
 

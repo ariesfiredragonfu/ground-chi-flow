@@ -22,9 +22,29 @@ function getBridgeUrl(): string {
   return DEFAULT_BRIDGE_URL;
 }
 
-/** Exported so Coach UI can show which bridge URL is in use (debug). */
-export function getBridgeUrlForDisplay(): string {
+/** Bridge base URL for developer logging only. Never render this in visitor UI. */
+export function getBridgeUrlForDebug(): string {
   return getBridgeUrl().replace(/\/$/, '');
+}
+
+/**
+ * Visitor-facing copy for when the Coach model can't answer (bridge down, model key missing
+ * or out of quota, network error). Raw server/env errors and hostnames never reach the UI.
+ */
+export const COACH_UNAVAILABLE_MESSAGE =
+  'Coach is taking a breather right now. While it rests, try a routine: the Breathwork reset and the 6-minute meditation in the Routines tab work any time.';
+
+export const COACH_VOICE_UNAVAILABLE_MESSAGE = "Coach's voice isn't available right now.";
+
+export const LAB_IMPORT_UNAVAILABLE_MESSAGE =
+  'Lab import uses the Coach, which is taking a breather right now. You can still add values with "Add Manual Entry".';
+
+/** Log the raw error for developers (console only) and return safe visitor copy. */
+export function toFriendlyCoachError(e: unknown, visitorMessage: string = COACH_UNAVAILABLE_MESSAGE): string {
+  if (typeof console !== 'undefined') {
+    console.warn('[coach] request failed:', e instanceof Error ? e.message : e);
+  }
+  return visitorMessage;
 }
 
 /**

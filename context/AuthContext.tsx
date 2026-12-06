@@ -208,10 +208,13 @@ function friendlyError(code: string): string {
       return 'Sign-in is not available. Please contact support.';
     case 'auth/network-request-failed':
       return 'Network error. Check your connection and try again.';
+    // Setup problems on our side: log the developer detail, show visitors a plain message.
     case 'auth/unauthorized-domain':
-      return 'This domain is not authorized for sign-in. In Firebase Console → Authentication → Settings, add this site under Authorized domains (e.g. howell-forge.com and your GitHub Pages host).';
+      console.warn('[auth] unauthorized-domain: add this host under Firebase Console → Authentication → Settings → Authorized domains.');
+      return "Sign-in isn't available on this site right now. You can still use the app with \"Skip for now\".";
     case 'auth/operation-not-allowed':
-      return 'Email/password sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
+      console.warn('[auth] operation-not-allowed: enable Email/Password in Firebase Console → Authentication → Sign-in method.');
+      return "Sign-in isn't available right now. You can still use the app with \"Skip for now\".";
     default:
       return `${code ? code + ' — ' : ''}Something went wrong. Please try again.`;
   }
