@@ -1,13 +1,19 @@
 /**
- * Free-trial / pricing banner: tells first-time visitors what's free, what paying adds,
- * and where to subscribe. Copy lives in constants/Plans.ts.
+ * Beta / pricing banner: what's free now, launch prices, and how paid plans will work.
+ * Copy lives in constants/Plans.ts.
  */
 
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
-import { TRIAL_COPY, SUBSCRIBE_URL } from '../constants/Plans';
+import {
+  TRIAL_COPY,
+  SUBSCRIBE_URL,
+  USE_BETA_PRICING,
+  BETA_PRICING_COPY,
+  PAID_AT_LAUNCH_BULLETS,
+} from '../constants/Plans';
 
 export default function TrialBanner({ style }: { style?: ViewStyle }) {
   return (
@@ -16,6 +22,18 @@ export default function TrialBanner({ style }: { style?: ViewStyle }) {
       <View style={styles.textCol}>
         <Text style={styles.title}>{TRIAL_COPY.title}</Text>
         <Text style={styles.body}>{TRIAL_COPY.body}</Text>
+        {USE_BETA_PRICING ? (
+          <View style={styles.pricingBlock}>
+            <Text style={styles.launchPrices}>{BETA_PRICING_COPY.launchPricesLine}</Text>
+            <Text style={styles.paidAddsTitle}>{BETA_PRICING_COPY.paidAddsTitle}</Text>
+            {PAID_AT_LAUNCH_BULLETS.map((line) => (
+              <View key={line} style={styles.bulletRow}>
+                <Text style={styles.bulletMark}>•</Text>
+                <Text style={styles.bulletText}>{line}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
       <TouchableOpacity
         style={styles.btn}
@@ -44,6 +62,20 @@ const styles = StyleSheet.create({
   textCol: { flex: 1, minWidth: 180 },
   title: { color: Colors.textPrimary, fontSize: 14, fontWeight: '800', marginBottom: 2 },
   body: { color: Colors.textSecondary, fontSize: 12, lineHeight: 17 },
+  pricingBlock: { marginTop: 10, gap: 4 },
+  launchPrices: { color: Colors.textPrimary, fontSize: 12, fontWeight: '700' },
+  paidAddsTitle: {
+    color: Colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  bulletRow: { flexDirection: 'row', gap: 6, paddingRight: 4 },
+  bulletMark: { color: Colors.secondary, fontSize: 12, lineHeight: 17 },
+  bulletText: { flex: 1, color: Colors.textSecondary, fontSize: 12, lineHeight: 17 },
   btn: {
     backgroundColor: Colors.secondary,
     borderRadius: 18,
