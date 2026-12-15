@@ -1,5 +1,5 @@
 /**
- * Meals tab — Nutrition log (device-local) + static 7-day meal plan.
+ * Meals tab — Nutrition log (device-local), 7-day meal plan (one-tap logging), and the week view + backup.
  */
 
 import React, { useState } from 'react';
@@ -8,8 +8,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/Colors';
 import { NutritionLogSection } from '../../components/NutritionLogSection';
 import { MealsPlanSection } from '../../components/MealsPlanSection';
+import { NutritionWeekSection } from '../../components/NutritionWeekSection';
 
-type MealsSegment = 'log' | 'plan';
+type MealsSegment = 'log' | 'plan' | 'week';
 
 export default function MealsScreen() {
   const [segment, setSegment] = useState<MealsSegment>('log');
@@ -33,13 +34,21 @@ export default function MealsScreen() {
         >
           <Text style={[styles.segmentText, segment === 'plan' && styles.segmentTextActive]}>Plan</Text>
         </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.segmentBtn, segment === 'week' && styles.segmentBtnActive]}
+          onPress={() => setSegment('week')}
+          accessibilityRole="button"
+          accessibilityState={{ selected: segment === 'week' }}
+        >
+          <Text style={[styles.segmentText, segment === 'week' && styles.segmentTextActive]}>Week</Text>
+        </TouchableOpacity>
       </View>
       <ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {segment === 'log' ? <NutritionLogSection /> : <MealsPlanSection />}
+        {segment === 'log' ? <NutritionLogSection /> : segment === 'plan' ? <MealsPlanSection /> : <NutritionWeekSection />}
       </ScrollView>
     </SafeAreaView>
   );
