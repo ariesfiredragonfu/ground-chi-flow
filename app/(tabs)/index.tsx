@@ -30,6 +30,7 @@ import TrialBanner from '../../components/TrialBanner';
 import { Colors } from '../../constants/Colors';
 import { DISCLAIMER, HERO_BANNER } from '../../constants/DisclaimerResources';
 import { useVitals } from '../../hooks/useHealthData';
+import { localDateKey } from '../../lib/dates';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 const TODAY = new Date().toLocaleDateString('en-US', {
@@ -38,7 +39,7 @@ const TODAY = new Date().toLocaleDateString('en-US', {
   day: 'numeric',
 });
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => localDateKey();
 
 // Example values shown until the visitor logs their own vitals. Always labelled "Sample data" in the UI.
 const MOCK_METRICS = {

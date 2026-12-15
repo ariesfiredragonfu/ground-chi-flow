@@ -35,6 +35,7 @@ import type { CoachPersonaId } from '../../constants/coachPreferences';
 import { Colors } from '../../constants/Colors';
 import { useRoutineProgress, useRoutineDay, useVitals } from '../../hooks/useHealthData';
 import { useCoachPreferences } from '../../hooks/useCoachPreferences';
+import { localDateKey } from '../../lib/dates';
 
 type MessageRow = { id: string; role: 'user' | 'assistant'; content: string };
 
@@ -67,7 +68,7 @@ export default function AgentScreen() {
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const todayName = dayNames[now.getDay()];
     const parts: string[] = [`Today is ${todayName}.`];
-    const todayKey = now.toISOString().slice(0, 10);
+    const todayKey = localDateKey(now);
     const vitals = vitalsByDate[todayKey];
     const dayProgress = routineProgress[routineDay];
     if (routineDay >= 1 && routineDay <= 7) {

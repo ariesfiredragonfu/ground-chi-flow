@@ -1,6 +1,7 @@
 /**
  * Nutrition log — types, validation, aggregation (device-local; no food DB).
  */
+import { formatDateKey, localDateKey, runDatesSelfTest, shiftDateKey } from './dates';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
@@ -69,23 +70,15 @@ export function clampMacro(field: MacroField, value: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Local calendar day (not UTC: after 7 PM Eastern the UTC date is already tomorrow). */
 export function dateKeyFromDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return localDateKey(d);
 }
 
-export function shiftDateKey(key: string, deltaDays: number): string {
-  const d = new Date(`${key}T12:00:00.000Z`);
-  d.setUTCDate(d.getUTCDate() + deltaDays);
-  return dateKeyFromDate(d);
-}
+export { shiftDateKey };
 
 export function formatDisplayDate(key: string): string {
-  const d = new Date(`${key}T12:00:00.000Z`);
-  return d.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  return formatDateKey(key);
 }
 
 export function emptyTotals(): MacroTotals {
@@ -149,8 +142,9 @@ export function runNutritionSelfTest(): string[] {
   if (!validateMacro('calories', 500) || validateMacro('calories', 20_000)) {
     errors.push('validateMacro calories');
   }
-  if (shiftDateKey('2026-01-31', 1) !== '2026-02-01') {
-    errors.push('shiftDateKey month rollover');
+  errors.push(...runDatesSelfTest());
+  if (dateKeyFromDate(new Date(2026, 11, 15, 20, 30)) !== '2026-12-15') {
+    errors.push('dateKeyFromDate evening must stay on the local day');
   }
 
   const sample: NutritionFoodEntry[] = [

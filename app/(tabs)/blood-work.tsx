@@ -41,6 +41,7 @@ import { Colors } from '../../constants/Colors';
 import { parseLabText, type ParsedLabResult } from '../../lib/parseLabText';
 import SampleBadge from '../../components/SampleBadge';
 import { isBridgeConfigured, toFriendlyCoachError, LAB_IMPORT_UNAVAILABLE_MESSAGE } from '../../lib/grokBridge';
+import { localDateKey } from '../../lib/dates';
 
 const STORAGE_KEY = 'blood_work_entries';
 
@@ -143,7 +144,7 @@ export default function BloodWorkScreen() {
   // Form state
   const [selectedMarker, setSelectedMarker] = useState(BIOMARKERS[0].key);
   const [value, setValue] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDateKey());
   const [entryNotes, setEntryNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -215,7 +216,7 @@ export default function BloodWorkScreen() {
         setImportError('No biomarker values found. Try: "glucose 92, vitamin D 45, B12 520"');
         return;
       }
-      const date = parsed[0].date ?? new Date().toISOString().slice(0, 10);
+      const date = parsed[0].date ?? localDateKey();
       const newEntries: BiomarkerEntry[] = parsed.map((p) => ({
         key: p.key,
         value: String(p.value),
