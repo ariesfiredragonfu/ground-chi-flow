@@ -1,13 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
 import { useNutritionLog, type NutritionEntryInput } from '../hooks/useNutritionLog';
@@ -25,9 +17,22 @@ import {
   progressRatio,
   recentFoodNames,
   shiftDateKey,
+  sumNutrients,
   sumTotals,
   validateMacro,
 } from '../lib/nutrition';
+import {
+  CUSTOM_UNITS,
+  NUTRIENT_CATALOG,
+  customId,
+  nutrientStatus,
+  roundNutrient,
+  trackedDefs,
+  validNutrientValue,
+  type NutrientDef,
+  type NutrientKind,
+} from '../lib/nutrients';
+import { confirmAction, notify } from '../lib/dialogs';
 
 const todayKey = () => dateKeyFromDate(new Date());
 
@@ -50,6 +55,7 @@ function MacroFieldInput({
         keyboardType="decimal-pad"
         placeholder="—"
         placeholderTextColor={Colors.textMuted}
+        accessibilityLabel={label}
       />
     </View>
   );
@@ -60,6 +66,40 @@ function ProgressBar({ ratio, color }: { ratio: number | null; color: string }) 
   return (
     <View style={styles.progressTrack}>
       <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%`, backgroundColor: color }]} />
+    </View>
+  );
+}
+
+function Chip({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: keyof typeof Ionicons.glyphMap }) {
+  return (
+    <TouchableOpacity
+      style={[styles.chip, on && styles.chipSelected]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+    >
+      <View style={styles.chipInner}>
+        {icon && <Ionicons name={icon} size={13} color={on ? Colors.primary : Colors.textSecondary} />}
+        <Text style={[styles.chipText, on && styles.chipTextSelected]}>{label}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+/** One tracked nutrient's line in Daily totals: "Fiber 18 / 30 g" + bar; limits turn amber when over. */
+function NutrientTotalRow({ def, total, target }: { def: NutrientDef; total: number; target?: number }) {
+  const status = nutrientStatus(def, total, target);
+  const color = status === 'over' ? Colors.warning : status === 'met' ? Colors.success : def.kind === 'limit' ? Colors.secondary : Colors.gut;
+  const word = def.kind === 'limit' ? 'limit' : 'target';
+  return (
+    <View style={styles.targetRow}>
+      <Text style={styles.targetLabel}>
+        {def.label} {roundNutrient(total)}
+        {target !== undefined ? ` / ${target}` : ''} {def.unit}
+        {target !== undefined ? ` ${word}` : ''}
+        {status === 'over' ? ' · over' : status === 'met' ? ' · reached' : ''}
+      </Text>
+      <ProgressBar ratio={target !== undefined ? Math.min(1, total / target) : null} color={color} />
     </View>
   );
 }
@@ -81,17 +121,31 @@ function buildMacroPayload(form: {
     const n = parseOptionalMacro(raw);
     if (n === undefined) continue;
     if (!validateMacro(field, n)) {
-      throw new Error(`Invalid ${field}`);
+      throw new Error(`${field === 'calories' ? 'Calories' : field[0].toUpperCase() + field.slice(1)} looks too high.`);
     }
     out[field] = clampMacro(field, n);
   }
   return out;
 }
 
+function buildNutrientPayload(defs: NutrientDef[], form: Record<string, string>, keep?: Record<string, number>): Record<string, number> | undefined {
+  // Keep values for nutrients that aren't shown right now (e.g. sodium from a plan meal while only fiber is tracked).
+  const shown = new Set(defs.map((d) => d.id));
+  const out: Record<string, number> = Object.fromEntries(Object.entries(keep ?? {}).filter(([id]) => !shown.has(id)));
+  for (const d of defs) {
+    const n = parseOptionalMacro(form[d.id] ?? '');
+    if (n === undefined) continue;
+    if (!validNutrientValue(d, n)) throw new Error(`${d.label} looks too high (over ${d.max} ${d.unit}).`);
+    out[d.id] = roundNutrient(n);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function NutritionLogSection() {
   const {
     entries,
     targets,
+    settings,
     loading,
     error,
     addEntry,
@@ -100,6 +154,7 @@ export function NutritionLogSection() {
     setWaterGlasses,
     getWaterGlasses,
     saveTargets,
+    saveSettings,
   } = useNutritionLog();
 
   const [viewDate, setViewDate] = useState(todayKey);
@@ -110,20 +165,39 @@ export function NutritionLogSection() {
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fat, setFat] = useState('');
+  const [nutrientForm, setNutrientForm] = useState<Record<string, string>>({});
+  const [fermented, setFermented] = useState(false);
+  const [plantFood, setPlantFood] = useState(false);
+  const [plants, setPlants] = useState<string[]>([]);
+  const [editing, setEditing] = useState<NutritionFoodEntry | null>(null);
   const [saving, setSaving] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showTargetsEditor, setShowTargetsEditor] = useState(false);
-  const [targetCal, setTargetCal] = useState('');
-  const [targetProtein, setTargetProtein] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
 
+  const [showTargetsEditor, setShowTargetsEditor] = useState(false);
+  const [targetForm, setTargetForm] = useState<Record<string, string>>({});
+  const [showTrackEditor, setShowTrackEditor] = useState(false);
+  const [customLabel, setCustomLabel] = useState('');
+  const [customUnit, setCustomUnit] = useState('mg');
+  const [customKind, setCustomKind] = useState<NutrientKind>('goal');
+
+  const defs = useMemo(() => trackedDefs(settings.tracked, settings.custom), [settings]);
   const dayEntries = useMemo(() => entriesForDate(entries, viewDate), [entries, viewDate]);
   const grouped = useMemo(() => groupByMeal(dayEntries), [dayEntries]);
   const totals = useMemo(() => sumTotals(dayEntries), [dayEntries]);
+  const nutrientTotals = useMemo(() => sumNutrients(dayEntries), [dayEntries]);
   const recent = useMemo(() => recentFoodNames(entries), [entries]);
   const water = getWaterGlasses(viewDate);
+  const fermentedToday = dayEntries.filter((e) => e.fermented).length;
+  const fiberDef = NUTRIENT_CATALOG.find((n) => n.id === 'fiber')!;
+  const fiberTracked = settings.tracked.includes('fiber');
 
   const calProgress = progressRatio(totals.calories, targets.calories);
   const proteinProgress = progressRatio(totals.protein, targets.protein);
+
+  const flash = (msg: string) => {
+    setStatus(msg);
+    setTimeout(() => setStatus((s) => (s === msg ? null : s)), 3500);
+  };
 
   const resetForm = useCallback(() => {
     setName('');
@@ -132,11 +206,14 @@ export function NutritionLogSection() {
     setProtein('');
     setCarbs('');
     setFat('');
-    setEditingId(null);
+    setNutrientForm({});
+    setFermented(false);
+    setPlantFood(false);
+    setPlants([]);
+    setEditing(null);
   }, []);
 
-  const fillFromEntry = useCallback((e: NutritionFoodEntry) => {
-    setEditingId(e.id);
+  const loadIntoForm = useCallback((e: NutritionFoodEntry) => {
     setMeal(e.meal);
     setName(e.name);
     setPortion(e.portion ?? '');
@@ -144,88 +221,135 @@ export function NutritionLogSection() {
     setProtein(e.protein !== undefined ? String(e.protein) : '');
     setCarbs(e.carbs !== undefined ? String(e.carbs) : '');
     setFat(e.fat !== undefined ? String(e.fat) : '');
-    setViewDate(e.date);
+    setNutrientForm(Object.fromEntries(Object.entries(e.nutrients ?? {}).map(([k, v]) => [k, String(v)])));
+    setFermented(!!e.fermented);
+    setPlants(e.plants ?? []);
+    setPlantFood((e.plants ?? []).length > 0);
   }, []);
+
+  const fillFromEntry = useCallback(
+    (e: NutritionFoodEntry) => {
+      loadIntoForm(e);
+      setEditing(e);
+      setViewDate(e.date);
+    },
+    [loadIntoForm]
+  );
 
   const fillFromRecent = useCallback(
     (foodName: string) => {
-      const match = entries.find((e) => e.name.trim().toLowerCase() === foodName.trim().toLowerCase());
-      setName(foodName);
-      if (match) {
-        setPortion(match.portion ?? '');
-        setCalories(match.calories !== undefined ? String(match.calories) : '');
-        setProtein(match.protein !== undefined ? String(match.protein) : '');
-        setCarbs(match.carbs !== undefined ? String(match.carbs) : '');
-        setFat(match.fat !== undefined ? String(match.fat) : '');
-        setMeal(match.meal);
-      }
-      setEditingId(null);
+      const sorted = [...entries].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+      const match = sorted.find((e) => e.name.trim().toLowerCase() === foodName.trim().toLowerCase());
+      if (match) loadIntoForm(match);
+      else setName(foodName);
+      setEditing(null);
     },
-    [entries]
+    [entries, loadIntoForm]
   );
 
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      Alert.alert('Food name', 'Enter what you ate.');
+      notify('Food name', 'Enter what you ate.');
       return;
     }
     setSaving(true);
     try {
       const macros = buildMacroPayload({ calories, protein, carbs, fat });
-      const base = {
+      const nutrients = buildNutrientPayload(defs, nutrientForm, editing?.nutrients);
+      const plantList = plantFood ? (plants.length ? plants : [trimmed]) : [];
+      const base: NutritionEntryInput = {
         date: viewDate,
         name: trimmed,
         meal,
         portion: portion.trim() || undefined,
         ...macros,
+        nutrients,
+        fermented: fermented || undefined,
+        plants: plantList.length ? plantList : undefined,
+        source: editing?.source,
+        estimated: editing?.estimated,
       };
-      if (editingId) {
-        await updateEntry(editingId, base);
-        Alert.alert('Updated', 'Entry saved.');
+      if (editing) {
+        await updateEntry(editing.id, base);
+        flash('Saved changes.');
       } else {
         await addEntry(base);
-        Alert.alert('Logged', 'Food added for this day.');
+        flash(`Added ${trimmed}.`);
       }
       resetForm();
-    } catch {
-      Alert.alert('Invalid values', 'Check calories and macros are reasonable numbers.');
+    } catch (e) {
+      notify('Check the numbers', e instanceof Error ? e.message : 'Some values look wrong.');
     } finally {
       setSaving(false);
     }
   };
 
-  const confirmDelete = (id: string) => {
-    Alert.alert('Delete entry', 'Remove this food from the log?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteEntry(id) },
-    ]);
-  };
-
-  const saveTargetPrefs = async () => {
-    const next = {
-      calories: parseOptionalMacro(targetCal),
-      protein: parseOptionalMacro(targetProtein),
-    };
-    if (next.calories !== undefined && !validateMacro('calories', next.calories)) {
-      Alert.alert('Targets', 'Calorie target is out of range.');
-      return;
+  const handleDelete = async (e: NutritionFoodEntry) => {
+    if (await confirmAction('Delete entry', `Remove "${e.name}" from the log?`, 'Delete', true)) {
+      await deleteEntry(e.id);
+      if (editing?.id === e.id) resetForm();
+      flash('Deleted.');
     }
-    if (next.protein !== undefined && !validateMacro('protein', next.protein)) {
-      Alert.alert('Targets', 'Protein target is out of range.');
-      return;
-    }
-    await saveTargets({
-      calories: next.calories !== undefined ? clampMacro('calories', next.calories) : undefined,
-      protein: next.protein !== undefined ? clampMacro('protein', next.protein) : undefined,
-    });
-    setShowTargetsEditor(false);
   };
 
   const openTargets = () => {
-    setTargetCal(targets.calories !== undefined ? String(targets.calories) : '');
-    setTargetProtein(targets.protein !== undefined ? String(targets.protein) : '');
+    const f: Record<string, string> = {
+      calories: targets.calories !== undefined ? String(targets.calories) : '',
+      protein: targets.protein !== undefined ? String(targets.protein) : '',
+      water: targets.water !== undefined ? String(targets.water) : '',
+    };
+    for (const d of defs) f[d.id] = targets.nutrients?.[d.id] !== undefined ? String(targets.nutrients[d.id]) : '';
+    setTargetForm(f);
     setShowTargetsEditor((v) => !v);
+  };
+
+  const saveTargetPrefs = async () => {
+    const cal = parseOptionalMacro(targetForm.calories ?? '');
+    const pro = parseOptionalMacro(targetForm.protein ?? '');
+    const wat = parseOptionalMacro(targetForm.water ?? '');
+    if (cal !== undefined && !validateMacro('calories', cal)) return notify('Targets', 'Calorie target is out of range.');
+    if (pro !== undefined && !validateMacro('protein', pro)) return notify('Targets', 'Protein target is out of range.');
+    if (wat !== undefined && (wat < 0 || wat > 30)) return notify('Targets', 'Water target is in glasses (0–30).');
+    const nutrients: Record<string, number> = { ...(targets.nutrients ?? {}) };
+    for (const d of defs) {
+      const n = parseOptionalMacro(targetForm[d.id] ?? '');
+      if (n === undefined) delete nutrients[d.id];
+      else if (!validNutrientValue(d, n)) return notify('Targets', `${d.label} target is out of range.`);
+      else nutrients[d.id] = roundNutrient(n);
+    }
+    await saveTargets({
+      calories: cal !== undefined ? clampMacro('calories', cal) : undefined,
+      protein: pro !== undefined ? clampMacro('protein', pro) : undefined,
+      water: wat !== undefined ? Math.round(wat) : undefined,
+      nutrients,
+    });
+    setShowTargetsEditor(false);
+    flash('Targets saved.');
+  };
+
+  const toggleTracked = async (id: string) => {
+    const on = settings.tracked.includes(id);
+    await saveSettings({ ...settings, tracked: on ? settings.tracked.filter((t) => t !== id) : [...settings.tracked, id] });
+  };
+
+  const addCustom = async () => {
+    const label = customLabel.trim();
+    if (!label) return notify('Add your own', 'Give it a name, e.g. "Vitamin K".');
+    if (label.length > 30) return notify('Add your own', 'Keep the name under 30 characters.');
+    const ids = [...settings.custom.map((c) => c.id), ...NUTRIENT_CATALOG.map((n) => n.id)];
+    const id = customId(label, ids);
+    await saveSettings({
+      tracked: [...settings.tracked, id],
+      custom: [...settings.custom, { id, label, unit: customUnit, kind: customKind }],
+    });
+    setCustomLabel('');
+    flash(`Now tracking ${label}.`);
+  };
+
+  const removeCustom = async (id: string, label: string) => {
+    if (!(await confirmAction('Remove', `Stop tracking "${label}"? Numbers already logged stay in your entries and backups.`, 'Remove', true))) return;
+    await saveSettings({ tracked: settings.tracked.filter((t) => t !== id), custom: settings.custom.filter((c) => c.id !== id) });
   };
 
   if (loading) {
@@ -244,11 +368,20 @@ export function NutritionLogSection() {
     );
   }
 
+  const entryMeta = (e: NutritionFoodEntry) => {
+    const bits = [
+      e.calories !== undefined ? `${e.calories} kcal` : null,
+      e.protein !== undefined ? `P ${e.protein}g` : null,
+      ...defs.filter((d) => e.nutrients?.[d.id] !== undefined).map((d) => `${d.short} ${e.nutrients![d.id]}${d.unit}`),
+    ].filter(Boolean);
+    return bits.join(' · ') || 'No numbers entered';
+  };
+
   return (
     <>
       <Text style={styles.screenTitle}>Nutrition log</Text>
       <Text style={styles.screenSub}>
-        Track meals on your device. Macros are optional — your numbers, your goals.
+        Track meals on your device. Every number is optional: your numbers, your goals.
       </Text>
 
       <View style={styles.dayNav}>
@@ -278,50 +411,132 @@ export function NutritionLogSection() {
         </TouchableOpacity>
       </View>
 
+      {status && (
+        <View style={styles.statusBar} accessibilityLiveRegion="polite">
+          <Ionicons name="checkmark-circle" size={16} color={Colors.success} />
+          <Text style={styles.statusText}>{status}</Text>
+        </View>
+      )}
+
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Daily totals</Text>
         <Text style={styles.totalsLine}>
-          {totals.calories} kcal · P {totals.protein}g · C {totals.carbs}g · F {totals.fat}g
+          {totals.calories} kcal · P {roundNutrient(totals.protein)}g · C {roundNutrient(totals.carbs)}g · F {roundNutrient(totals.fat)}g
         </Text>
-        {(targets.calories !== undefined || targets.protein !== undefined) && (
-          <View style={styles.targetBlock}>
-            {targets.calories !== undefined && (
-              <View style={styles.targetRow}>
-                <Text style={styles.targetLabel}>
-                  Calories {totals.calories}/{targets.calories}
-                </Text>
-                <ProgressBar ratio={calProgress} color={Colors.primary} />
-              </View>
-            )}
-            {targets.protein !== undefined && (
-              <View style={styles.targetRow}>
-                <Text style={styles.targetLabel}>
-                  Protein {totals.protein}g / {targets.protein}g
-                </Text>
-                <ProgressBar ratio={proteinProgress} color={Colors.gut} />
-              </View>
-            )}
-          </View>
-        )}
-        <TouchableOpacity onPress={openTargets} style={styles.linkBtn}>
-          <Text style={styles.linkBtnText}>
-            {showTargetsEditor ? 'Hide targets' : 'Set optional daily targets'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.targetBlock}>
+          {targets.calories !== undefined && (
+            <View style={styles.targetRow}>
+              <Text style={styles.targetLabel}>
+                Calories {totals.calories}/{targets.calories}
+              </Text>
+              <ProgressBar ratio={calProgress} color={Colors.primary} />
+            </View>
+          )}
+          {targets.protein !== undefined && (
+            <View style={styles.targetRow}>
+              <Text style={styles.targetLabel}>
+                Protein {roundNutrient(totals.protein)}g / {targets.protein}g
+              </Text>
+              <ProgressBar ratio={proteinProgress} color={Colors.gut} />
+            </View>
+          )}
+          {defs.map((d) => (
+            <NutrientTotalRow key={d.id} def={d} total={nutrientTotals[d.id] ?? 0} target={targets.nutrients?.[d.id]} />
+          ))}
+        </View>
+        <View style={styles.linkRow}>
+          <TouchableOpacity onPress={openTargets} style={styles.linkBtn}>
+            <Text style={styles.linkBtnText}>{showTargetsEditor ? 'Hide targets' : 'Set daily targets & limits'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowTrackEditor((v) => !v)} style={styles.linkBtn}>
+            <Text style={styles.linkBtnText}>{showTrackEditor ? 'Done choosing' : 'Choose what to track'}</Text>
+          </TouchableOpacity>
+        </View>
+
         {showTargetsEditor && (
           <View style={styles.targetsForm}>
-            <MacroFieldInput label="Cal target" value={targetCal} onChangeText={setTargetCal} />
-            <MacroFieldInput label="Protein (g)" value={targetProtein} onChangeText={setTargetProtein} />
+            <View style={styles.macroRow}>
+              <MacroFieldInput label="Calories" value={targetForm.calories ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, calories: v }))} />
+              <MacroFieldInput label="Protein (g)" value={targetForm.protein ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, protein: v }))} />
+              <MacroFieldInput label="Water (glasses)" value={targetForm.water ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, water: v }))} />
+            </View>
+            {defs.length > 0 && (
+              <View style={styles.macroRow}>
+                {defs.map((d) => (
+                  <MacroFieldInput
+                    key={d.id}
+                    label={`${d.short} ${d.kind === 'limit' ? 'limit' : 'target'} (${d.unit})`}
+                    value={targetForm[d.id] ?? ''}
+                    onChangeText={(v) => setTargetForm((f) => ({ ...f, [d.id]: v }))}
+                  />
+                ))}
+              </View>
+            )}
+            {defs.some((d) => d.suggested) && (
+              <Text style={styles.hint}>
+                General adult guidance: {defs.filter((d) => d.suggested).map((d) => `${d.label} ${d.suggested}`).join('; ')}.
+              </Text>
+            )}
             <TouchableOpacity style={styles.primaryBtn} onPress={saveTargetPrefs}>
               <Text style={styles.primaryBtnText}>Save targets</Text>
             </TouchableOpacity>
-            <Text style={styles.hint}>For personal tracking only — not medical advice.</Text>
+            <Text style={styles.hint}>For personal tracking only, not medical advice. Ask your doctor about your own numbers.</Text>
+          </View>
+        )}
+
+        {showTrackEditor && (
+          <View style={styles.targetsForm}>
+            <Text style={styles.hint}>Pick the extras you want on each food. Calories, protein, carbs and fat are always there.</Text>
+            <View style={styles.mealChips}>
+              {NUTRIENT_CATALOG.map((n) => (
+                <Chip key={n.id} label={n.label} on={settings.tracked.includes(n.id)} onPress={() => toggleTracked(n.id)} />
+              ))}
+              {settings.custom.map((c) => (
+                <View key={c.id} style={styles.customChipWrap}>
+                  <Chip label={`${c.label} (${c.unit})`} on={settings.tracked.includes(c.id)} onPress={() => toggleTracked(c.id)} />
+                  <TouchableOpacity onPress={() => removeCustom(c.id, c.label)} accessibilityLabel={`Remove ${c.label}`}>
+                    <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.sectionLabel}>Add your own</Text>
+            <TextInput
+              style={styles.input}
+              value={customLabel}
+              onChangeText={setCustomLabel}
+              placeholder="e.g. Vitamin K, Zinc, Net carbs"
+              placeholderTextColor={Colors.textMuted}
+              maxLength={30}
+            />
+            <View style={styles.mealChips}>
+              {CUSTOM_UNITS.map((u) => (
+                <Chip key={u} label={u} on={customUnit === u} onPress={() => setCustomUnit(u)} />
+              ))}
+            </View>
+            <View style={styles.mealChips}>
+              <Chip label="Aim for more" on={customKind === 'goal'} onPress={() => setCustomKind('goal')} />
+              <Chip label="Stay under" on={customKind === 'limit'} onPress={() => setCustomKind('limit')} />
+            </View>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={addCustom}>
+              <Text style={styles.secondaryBtnText}>Add to tracking</Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Water</Text>
+        <Text style={styles.cardTitle}>Gut & water today</Text>
+        {fiberTracked ? (
+          <NutrientTotalRow def={fiberDef} total={nutrientTotals.fiber ?? 0} target={targets.nutrients?.fiber} />
+        ) : (
+          <Text style={styles.hint}>Turn on Fiber in "Choose what to track" to see it here.</Text>
+        )}
+        <Text style={styles.gutLine}>
+          <Ionicons name="flask-outline" size={13} color={Colors.gut} /> Fermented foods: {fermentedToday}{' '}
+          {fermentedToday === 1 ? 'serving' : 'servings'}
+          {fermentedToday === 0 ? ' (kefir, yogurt, sauerkraut, kimchi, miso…)' : ''}
+        </Text>
         <View style={styles.waterRow}>
           <TouchableOpacity
             style={styles.waterBtn}
@@ -330,7 +545,10 @@ export function NutritionLogSection() {
           >
             <Ionicons name="remove-circle-outline" size={28} color={Colors.secondary} />
           </TouchableOpacity>
-          <Text style={styles.waterCount}>{water} glasses</Text>
+          <Text style={styles.waterCount}>
+            {water}
+            {targets.water ? ` / ${targets.water}` : ''} glasses
+          </Text>
           <TouchableOpacity
             style={styles.waterBtn}
             onPress={() => setWaterGlasses(viewDate, water + 1)}
@@ -339,22 +557,18 @@ export function NutritionLogSection() {
             <Ionicons name="add-circle-outline" size={28} color={Colors.secondary} />
           </TouchableOpacity>
         </View>
+        {targets.water ? <ProgressBar ratio={Math.min(1, water / targets.water)} color={Colors.secondary} /> : null}
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>{editingId ? 'Edit entry' : 'Log food'}</Text>
+        <Text style={styles.cardTitle}>{editing ? 'Edit entry' : 'Log food'}</Text>
+        {editing?.estimated && (
+          <Text style={styles.hint}>Logged from the meal plan: the numbers are a rough estimate. Adjust them to what you really had.</Text>
+        )}
         <Text style={styles.sectionLabel}>Meal</Text>
         <View style={styles.mealChips}>
           {MEAL_SLOTS.map((slot) => (
-            <TouchableOpacity
-              key={slot}
-              style={[styles.chip, meal === slot && styles.chipSelected]}
-              onPress={() => setMeal(slot)}
-            >
-              <Text style={[styles.chipText, meal === slot && styles.chipTextSelected]}>
-                {MEAL_LABELS[slot]}
-              </Text>
-            </TouchableOpacity>
+            <Chip key={slot} label={MEAL_LABELS[slot]} on={meal === slot} onPress={() => setMeal(slot)} />
           ))}
         </View>
         <Text style={styles.sectionLabel}>Food name</Text>
@@ -380,6 +594,32 @@ export function NutritionLogSection() {
           <MacroFieldInput label="C (g)" value={carbs} onChangeText={setCarbs} />
           <MacroFieldInput label="F (g)" value={fat} onChangeText={setFat} />
         </View>
+        {defs.length > 0 && (
+          <>
+            <Text style={styles.sectionLabel}>Also tracking (optional)</Text>
+            <View style={styles.macroRow}>
+              {defs.map((d) => (
+                <MacroFieldInput
+                  key={d.id}
+                  label={`${d.short} (${d.unit})`}
+                  value={nutrientForm[d.id] ?? ''}
+                  onChangeText={(v) => setNutrientForm((f) => ({ ...f, [d.id]: v }))}
+                />
+              ))}
+            </View>
+          </>
+        )}
+        <Text style={styles.sectionLabel}>Gut</Text>
+        <View style={styles.mealChips}>
+          <Chip label="Fermented" icon="flask-outline" on={fermented} onPress={() => setFermented((v) => !v)} />
+          <Chip
+            label={plants.length > 1 && plantFood ? `${plants.length} plant foods` : 'Plant food'}
+            icon="leaf-outline"
+            on={plantFood}
+            onPress={() => setPlantFood((v) => !v)}
+          />
+        </View>
+        {plantFood && plants.length > 1 && <Text style={styles.hint}>Counts toward your week: {plants.join(', ')}</Text>}
         {recent.length > 0 && (
           <>
             <Text style={styles.sectionLabel}>Recent foods</Text>
@@ -393,7 +633,7 @@ export function NutritionLogSection() {
           </>
         )}
         <View style={styles.formActions}>
-          {editingId && (
+          {editing && (
             <TouchableOpacity style={styles.secondaryBtn} onPress={resetForm}>
               <Text style={styles.secondaryBtnText}>Cancel edit</Text>
             </TouchableOpacity>
@@ -406,7 +646,7 @@ export function NutritionLogSection() {
             {saving ? (
               <ActivityIndicator color={Colors.bg} />
             ) : (
-              <Text style={styles.primaryBtnText}>{editingId ? 'Save changes' : 'Add to log'}</Text>
+              <Text style={styles.primaryBtnText}>{editing ? 'Save changes' : 'Add to log'}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -423,17 +663,24 @@ export function NutritionLogSection() {
                 <View style={styles.entryBody}>
                   <Text style={styles.entryName}>{e.name}</Text>
                   {e.portion ? <Text style={styles.entryMeta}>{e.portion}</Text> : null}
-                  <Text style={styles.entryMeta}>
-                    {[e.calories !== undefined ? `${e.calories} kcal` : null, e.protein !== undefined ? `P ${e.protein}g` : null]
-                      .filter(Boolean)
-                      .join(' · ') || 'No macros entered'}
-                  </Text>
+                  <Text style={styles.entryMeta}>{entryMeta(e)}</Text>
+                  {(e.fermented || (e.plants?.length ?? 0) > 0 || e.estimated) && (
+                    <Text style={styles.entryTags}>
+                      {[
+                        e.fermented ? 'fermented' : null,
+                        e.plants?.length ? `${e.plants.length} plant${e.plants.length === 1 ? '' : 's'}` : null,
+                        e.estimated ? 'plan estimate' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  )}
                 </View>
                 <View style={styles.entryActions}>
-                  <TouchableOpacity onPress={() => fillFromEntry(e)} accessibilityLabel="Edit entry">
+                  <TouchableOpacity onPress={() => fillFromEntry(e)} accessibilityLabel={`Edit ${e.name}`}>
                     <Ionicons name="pencil-outline" size={20} color={Colors.secondary} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => confirmDelete(e.id)} accessibilityLabel="Delete entry">
+                  <TouchableOpacity onPress={() => handleDelete(e)} accessibilityLabel={`Delete ${e.name}`}>
                     <Ionicons name="trash-outline" size={20} color={Colors.error} />
                   </TouchableOpacity>
                 </View>
@@ -444,7 +691,7 @@ export function NutritionLogSection() {
       })}
 
       {dayEntries.length === 0 && (
-        <Text style={styles.empty}>No entries this day — log something above or pick a recent food.</Text>
+        <Text style={styles.empty}>No entries this day. Log something above, pick a recent food, or tap "I ate this" on the Plan tab.</Text>
       )}
     </>
   );
@@ -472,6 +719,18 @@ const styles = StyleSheet.create({
   dayNavCenter: { flex: 1, alignItems: 'center' },
   dayNavDate: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
   todayLink: { fontSize: 12, color: Colors.primary, marginTop: 2 },
+
+  statusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: `${Colors.success}1F`,
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+  },
+  statusText: { color: Colors.textPrimary, fontSize: 13 },
 
   card: {
     backgroundColor: Colors.bgCard,
@@ -502,14 +761,16 @@ const styles = StyleSheet.create({
   },
   progressFill: { height: '100%', borderRadius: 3 },
 
+  linkRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   linkBtn: { marginTop: 4 },
   linkBtnText: { fontSize: 13, color: Colors.primary, fontWeight: '600' },
-  targetsForm: { marginTop: 10, gap: 8 },
-  hint: { fontSize: 11, color: Colors.textMuted, marginTop: 4 },
+  targetsForm: { marginTop: 12, gap: 8, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 12 },
+  hint: { fontSize: 11, color: Colors.textMuted, marginTop: 4, lineHeight: 16 },
+  gutLine: { fontSize: 12, color: Colors.textSecondary, marginTop: 10, marginBottom: 6 },
 
-  waterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 },
+  waterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 4 },
   waterBtn: { padding: 4 },
-  waterCount: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary, minWidth: 100, textAlign: 'center' },
+  waterCount: { fontSize: 18, fontWeight: '700', color: Colors.textPrimary, minWidth: 120, textAlign: 'center' },
 
   mealChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
@@ -520,12 +781,14 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.bg,
   },
+  chipInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   chipSelected: {
     backgroundColor: `${Colors.primary}33`,
     borderColor: Colors.primary,
   },
   chipText: { fontSize: 12, color: Colors.textSecondary },
   chipTextSelected: { color: Colors.primary, fontWeight: '700' },
+  customChipWrap: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 
   input: {
     backgroundColor: Colors.bg,
@@ -580,6 +843,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: Colors.border,
+    alignItems: 'center',
   },
   secondaryBtnText: { color: Colors.textSecondary, fontWeight: '600' },
 
@@ -594,6 +858,7 @@ const styles = StyleSheet.create({
   entryBody: { flex: 1, paddingRight: 8 },
   entryName: { fontSize: 14, fontWeight: '600', color: Colors.textPrimary },
   entryMeta: { fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
+  entryTags: { fontSize: 11, color: Colors.gut, marginTop: 3 },
   entryActions: { flexDirection: 'row', gap: 12, paddingTop: 2 },
 
   empty: {
