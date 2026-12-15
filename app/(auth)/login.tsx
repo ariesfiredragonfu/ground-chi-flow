@@ -28,7 +28,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Colors } from '../../constants/Colors';
 import { firebaseAvailable } from '../../lib/firebase';
 import { HERO_BANNER, MEDICAL_DISCLAIMER } from '../../constants/DisclaimerResources';
-import { TRIAL_COPY } from '../../constants/Plans';
+import { TRIAL_COPY, USE_BETA_PRICING } from '../../constants/Plans';
 import TrialBanner from '../../components/TrialBanner';
 import { useRouter } from 'expo-router';
 
@@ -209,7 +209,9 @@ export default function LoginScreen() {
                     secureTextEntry={!showPassword}
                   />
                 </View>
-                <Text style={styles.sameEmailNote}>{TRIAL_COPY.sameEmail}</Text>
+                {!USE_BETA_PRICING && TRIAL_COPY.sameEmail ? (
+                  <Text style={styles.sameEmailNote}>{TRIAL_COPY.sameEmail}</Text>
+                ) : null}
               </>
             )}
 

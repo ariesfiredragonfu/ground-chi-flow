@@ -124,6 +124,8 @@ export default function TabLayout() {
     <>
       <MaterialTopTabs
         screenOptions={{
+          // Web: pager slide animation can leave panels horizontally offset briefly.
+          animationEnabled: Platform.OS !== 'web',
           tabBarScrollEnabled: scrollTabs,
           tabBarStyle: {
             backgroundColor: Colors.bgCard,

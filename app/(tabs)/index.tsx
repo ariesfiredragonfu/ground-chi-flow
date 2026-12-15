@@ -90,7 +90,7 @@ export default function DashboardScreen() {
           <Text style={styles.heroSubline}>{HERO_BANNER.subline}</Text>
         </View>
 
-        {/* ── Free trial / plans ─────────────────────────────────── */}
+        {/* ── Beta pricing / launch plans ─────────────────────────── */}
         <TrialBanner style={styles.trialBanner} />
 
         {/* ── Disclaimer / Before You Begin ─────────────────────── */}
