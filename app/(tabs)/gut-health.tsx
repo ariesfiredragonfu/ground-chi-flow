@@ -37,6 +37,7 @@ import {
   MEAL_STRUCTURE,
   GUT_DIVERSITY_TIPS,
 } from '../../constants/GutNutrition';
+import { localDateKey } from '../../lib/dates';
 
 // ── Probiotic/fermented food options ────────────────────────────────────────
 const FOOD_OPTIONS = [
@@ -58,7 +59,7 @@ const FOOD_OPTIONS = [
 // Types imported from hook — GutLogEntry lives in useHealthData.ts
 
 // Today's date in YYYY-MM-DD
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => localDateKey();
 
 export default function GutHealthScreen() {
   const { logs, loading, addLog, deleteLog: removeLog } = useGutHealthLogs();

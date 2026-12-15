@@ -22,8 +22,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
 import { useVitals } from '../hooks/useHealthData';
+import { localDateKey } from '../lib/dates';
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
+const todayKey = () => localDateKey();
 
 function RatingRow({
   value,

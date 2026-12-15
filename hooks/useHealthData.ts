@@ -32,6 +32,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { db, firebaseAvailable } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import type { WearableProviderId } from '../constants/WearableRoadmap';
+import { localDateKey } from '../lib/dates';
 
 // Use Firestore only when: real user (not guest) + Firebase available
 function useFirestore(user: { uid: string } | null): boolean {
@@ -322,7 +323,7 @@ export function useVitals() {
     }
 
     setLoading(true);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateKey();
     getDoc(vitalsDocRef(user!.uid, today))
       .then((snap) => {
         if (snap.exists()) {

@@ -5,6 +5,7 @@
 
 import { sendToAgent } from './grokBridge';
 import { LAB_EXTRACT_SYSTEM_PROMPT } from '../constants/AgentPrompt';
+import { localDateKey } from './dates';
 
 const BIOMARKER_KEYS = ['hrv', 'homocysteine', 'b12', 'folate', 'vitaminD', 'omega3', 'glucose'] as const;
 
@@ -37,7 +38,7 @@ export async function parseLabText(text: string): Promise<ParsedLabResult[]> {
     throw new Error('Could not parse lab results. Try listing values clearly, e.g. "glucose 92, vitamin D 45".');
   }
 
-  const date = typeof data.date === 'string' ? data.date : new Date().toISOString().slice(0, 10);
+  const date = typeof data.date === 'string' ? data.date : localDateKey();
   const results: ParsedLabResult[] = [];
 
   for (const key of BIOMARKER_KEYS) {
