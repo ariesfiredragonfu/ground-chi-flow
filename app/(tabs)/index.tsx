@@ -31,6 +31,7 @@ import { Colors } from '../../constants/Colors';
 import { DISCLAIMER, HERO_BANNER } from '../../constants/DisclaimerResources';
 import { useVitals } from '../../hooks/useHealthData';
 import { localDateKey } from '../../lib/dates';
+import { COACH_BUBBLE_SCROLL_PADDING } from '../../constants/CoachBubble';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 const TODAY = new Date().toLocaleDateString('en-US', {
@@ -275,7 +276,7 @@ function QuickAction({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: 40 + COACH_BUBBLE_SCROLL_PADDING },
 
   heroBanner: {
     backgroundColor: `${Colors.primary}22`,

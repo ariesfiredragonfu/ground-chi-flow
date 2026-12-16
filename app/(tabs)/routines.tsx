@@ -26,6 +26,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { Colors } from '../../constants/Colors';
+import { COACH_BUBBLE_SCROLL_PADDING } from '../../constants/CoachBubble';
 import { EXERCISE_POPPING_REGRESSION_NOTE } from '../../constants/movementQualityNotes';
 import { useRoutineProgress, useRoutineDay } from '../../hooks/useHealthData';
 import { useExerciseSettings } from '../../hooks/useExerciseSettings';
@@ -1235,7 +1236,7 @@ export default function RoutinesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: 40 + COACH_BUBBLE_SCROLL_PADDING },
 
   screenTitle: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary, marginBottom: 4 },
   screenSub: { color: Colors.textSecondary, fontSize: 13, marginBottom: 4 },

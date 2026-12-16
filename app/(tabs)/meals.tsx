@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/Colors';
+import { COACH_BUBBLE_SCROLL_PADDING } from '../../constants/CoachBubble';
 import { NutritionLogSection } from '../../components/NutritionLogSection';
 import { MealsPlanSection } from '../../components/MealsPlanSection';
 import { NutritionWeekSection } from '../../components/NutritionWeekSection';
@@ -84,5 +85,5 @@ const styles = StyleSheet.create({
   segmentTextActive: {
     color: Colors.bg,
   },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: 40 + COACH_BUBBLE_SCROLL_PADDING },
 });

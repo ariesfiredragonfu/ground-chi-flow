@@ -7,6 +7,20 @@
  */
 import { Alert, Platform } from 'react-native';
 
+export type ConfirmRequest = {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  destructive: boolean;
+};
+
+let webConfirmHandler: ((req: ConfirmRequest) => Promise<boolean>) | null = null;
+
+/** Web only: ConfirmProvider registers an in-app modal for confirmAction. */
+export function registerConfirmHandler(handler: ((req: ConfirmRequest) => Promise<boolean>) | null): void {
+  webConfirmHandler = handler;
+}
+
 export function notify(title: string, message?: string): void {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && typeof window.alert === 'function') {
@@ -20,6 +34,8 @@ export function notify(title: string, message?: string): void {
 /** Resolves true when the user confirms. */
 export function confirmAction(title: string, message: string, confirmLabel = 'OK', destructive = false): Promise<boolean> {
   if (Platform.OS === 'web') {
+    const req: ConfirmRequest = { title, message, confirmLabel, destructive };
+    if (webConfirmHandler) return webConfirmHandler(req);
     if (typeof window === 'undefined' || typeof window.confirm !== 'function') return Promise.resolve(false);
     return Promise.resolve(window.confirm(`${title}\n\n${message}`));
   }
