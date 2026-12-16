@@ -22,6 +22,7 @@ import { Audio } from 'expo-av';
 import { useRouter } from 'expo-router';
 import {
   sendToAgent,
+  isBridgeReachable,
   isBridgeConfigured,
   fetchCoachTts,
   toFriendlyCoachError,
@@ -89,6 +90,17 @@ export default function AgentScreen() {
     }
     return parts.join(' ');
   }
+
+  // Check the bridge when the tab opens so a down Coach shows its notice up front.
+  useEffect(() => {
+    let cancelled = false;
+    isBridgeReachable().then((ok) => {
+      if (!cancelled && !ok) setCoachResting(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (messages.length) {
