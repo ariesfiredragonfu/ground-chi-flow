@@ -167,6 +167,10 @@ export default function TabLayout() {
           options={{ title: 'Blood Work', tabBarIcon: ({ color }) => <Ionicons name="flask-outline" size={18} color={color} /> }}
         />
         <MaterialTopTabs.Screen
+          name="finances"
+          options={{ title: 'Finances', tabBarIcon: ({ color }) => <Ionicons name="wallet-outline" size={18} color={color} /> }}
+        />
+        <MaterialTopTabs.Screen
           name="resources"
           options={{ title: 'Resources', tabBarIcon: ({ color }) => <Ionicons name="library-outline" size={18} color={color} /> }}
         />
