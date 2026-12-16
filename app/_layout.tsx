@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 import { View, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { useFonts } from 'expo-font';
+import { ConfirmProvider } from '../components/ConfirmProvider';
 
 type ErrorBoundaryProps = { children: ReactNode };
 type ErrorBoundaryState = { hasError: boolean; error: Error | null };
@@ -99,8 +100,10 @@ export default function RootLayout() {
   return (
     <RootErrorBoundary>
       <AuthProvider>
-        <StatusBar style="light" backgroundColor={Colors.bg} />
-        <RootLayoutNav />
+        <ConfirmProvider>
+          <StatusBar style="light" backgroundColor={Colors.bg} />
+          <RootLayoutNav />
+        </ConfirmProvider>
       </AuthProvider>
     </RootErrorBoundary>
   );

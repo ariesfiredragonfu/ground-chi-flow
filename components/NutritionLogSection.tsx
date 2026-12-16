@@ -20,6 +20,7 @@ import {
   sumNutrients,
   sumTotals,
   validateMacro,
+  waterCountLabel,
 } from '../lib/nutrition';
 import {
   CUSTOM_UNITS,
@@ -193,6 +194,8 @@ export function NutritionLogSection() {
 
   const calProgress = progressRatio(totals.calories, targets.calories);
   const proteinProgress = progressRatio(totals.protein, targets.protein);
+  const carbsProgress = progressRatio(totals.carbs, targets.carbs);
+  const fatProgress = progressRatio(totals.fat, targets.fat);
 
   const flash = (msg: string) => {
     setStatus(msg);
@@ -297,6 +300,8 @@ export function NutritionLogSection() {
     const f: Record<string, string> = {
       calories: targets.calories !== undefined ? String(targets.calories) : '',
       protein: targets.protein !== undefined ? String(targets.protein) : '',
+      carbs: targets.carbs !== undefined ? String(targets.carbs) : '',
+      fat: targets.fat !== undefined ? String(targets.fat) : '',
       water: targets.water !== undefined ? String(targets.water) : '',
     };
     for (const d of defs) f[d.id] = targets.nutrients?.[d.id] !== undefined ? String(targets.nutrients[d.id]) : '';
@@ -307,9 +312,13 @@ export function NutritionLogSection() {
   const saveTargetPrefs = async () => {
     const cal = parseOptionalMacro(targetForm.calories ?? '');
     const pro = parseOptionalMacro(targetForm.protein ?? '');
+    const carb = parseOptionalMacro(targetForm.carbs ?? '');
+    const fatT = parseOptionalMacro(targetForm.fat ?? '');
     const wat = parseOptionalMacro(targetForm.water ?? '');
     if (cal !== undefined && !validateMacro('calories', cal)) return notify('Targets', 'Calorie target is out of range.');
     if (pro !== undefined && !validateMacro('protein', pro)) return notify('Targets', 'Protein target is out of range.');
+    if (carb !== undefined && !validateMacro('carbs', carb)) return notify('Targets', 'Carb target is out of range.');
+    if (fatT !== undefined && !validateMacro('fat', fatT)) return notify('Targets', 'Fat target is out of range.');
     if (wat !== undefined && (wat < 0 || wat > 30)) return notify('Targets', 'Water target is in glasses (0–30).');
     const nutrients: Record<string, number> = { ...(targets.nutrients ?? {}) };
     for (const d of defs) {
@@ -321,6 +330,8 @@ export function NutritionLogSection() {
     await saveTargets({
       calories: cal !== undefined ? clampMacro('calories', cal) : undefined,
       protein: pro !== undefined ? clampMacro('protein', pro) : undefined,
+      carbs: carb !== undefined ? clampMacro('carbs', carb) : undefined,
+      fat: fatT !== undefined ? clampMacro('fat', fatT) : undefined,
       water: wat !== undefined ? Math.round(wat) : undefined,
       nutrients,
     });
@@ -372,6 +383,8 @@ export function NutritionLogSection() {
     const bits = [
       e.calories !== undefined ? `${e.calories} kcal` : null,
       e.protein !== undefined ? `P ${e.protein}g` : null,
+      e.carbs !== undefined ? `C ${roundNutrient(e.carbs)}g` : null,
+      e.fat !== undefined ? `F ${roundNutrient(e.fat)}g` : null,
       ...defs.filter((d) => e.nutrients?.[d.id] !== undefined).map((d) => `${d.short} ${e.nutrients![d.id]}${d.unit}`),
     ].filter(Boolean);
     return bits.join(' · ') || 'No numbers entered';
@@ -440,6 +453,22 @@ export function NutritionLogSection() {
               <ProgressBar ratio={proteinProgress} color={Colors.gut} />
             </View>
           )}
+          {targets.carbs !== undefined && (
+            <View style={styles.targetRow}>
+              <Text style={styles.targetLabel}>
+                Carbs {roundNutrient(totals.carbs)}g / {targets.carbs}g
+              </Text>
+              <ProgressBar ratio={carbsProgress} color={Colors.secondary} />
+            </View>
+          )}
+          {targets.fat !== undefined && (
+            <View style={styles.targetRow}>
+              <Text style={styles.targetLabel}>
+                Fat {roundNutrient(totals.fat)}g / {targets.fat}g
+              </Text>
+              <ProgressBar ratio={fatProgress} color={Colors.warning} />
+            </View>
+          )}
           {defs.map((d) => (
             <NutrientTotalRow key={d.id} def={d} total={nutrientTotals[d.id] ?? 0} target={targets.nutrients?.[d.id]} />
           ))}
@@ -458,6 +487,8 @@ export function NutritionLogSection() {
             <View style={styles.macroRow}>
               <MacroFieldInput label="Calories" value={targetForm.calories ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, calories: v }))} />
               <MacroFieldInput label="Protein (g)" value={targetForm.protein ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, protein: v }))} />
+              <MacroFieldInput label="Carbs (g)" value={targetForm.carbs ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, carbs: v }))} />
+              <MacroFieldInput label="Fat (g)" value={targetForm.fat ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, fat: v }))} />
               <MacroFieldInput label="Water (glasses)" value={targetForm.water ?? ''} onChangeText={(v) => setTargetForm((f) => ({ ...f, water: v }))} />
             </View>
             {defs.length > 0 && (
@@ -547,7 +578,7 @@ export function NutritionLogSection() {
           </TouchableOpacity>
           <Text style={styles.waterCount}>
             {water}
-            {targets.water ? ` / ${targets.water}` : ''} glasses
+            {targets.water ? ` / ${targets.water}` : ''} {waterCountLabel(water)}
           </Text>
           <TouchableOpacity
             style={styles.waterBtn}
@@ -680,7 +711,11 @@ export function NutritionLogSection() {
                   <TouchableOpacity onPress={() => fillFromEntry(e)} accessibilityLabel={`Edit ${e.name}`}>
                     <Ionicons name="pencil-outline" size={20} color={Colors.secondary} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDelete(e)} accessibilityLabel={`Delete ${e.name}`}>
+                  <TouchableOpacity
+                    onPress={() => void handleDelete(e)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${e.name}`}
+                  >
                     <Ionicons name="trash-outline" size={20} color={Colors.error} />
                   </TouchableOpacity>
                 </View>

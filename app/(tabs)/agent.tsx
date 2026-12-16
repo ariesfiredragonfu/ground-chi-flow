@@ -219,7 +219,7 @@ export default function AgentScreen() {
           {prefsReady ? (
             <>
               <Text style={styles.pickerLabel}>Persona</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickerRow}>
+              <View style={styles.pickerWrap}>
                 {COACH_PERSONAS.map((p) => (
                   <TouchableOpacity
                     key={p.id}
@@ -231,9 +231,9 @@ export default function AgentScreen() {
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+              </View>
               <Text style={styles.pickerLabel}>Voice</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickerRow}>
+              <View style={styles.pickerWrap}>
                 {COACH_VOICES.map((v) => (
                   <TouchableOpacity
                     key={v.id}
@@ -245,7 +245,7 @@ export default function AgentScreen() {
                     </Text>
                   </TouchableOpacity>
                 ))}
-              </ScrollView>
+              </View>
             </>
           ) : null}
         </View>
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   },
   restingBtnText: { color: Colors.white, fontSize: 13, fontWeight: '700' },
   pickerLabel: { fontSize: 11, fontWeight: '600', color: Colors.textMuted, marginTop: 10, marginBottom: 6 },
-  pickerRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+  pickerWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pickerChip: {
     paddingVertical: 6,
     paddingHorizontal: 12,

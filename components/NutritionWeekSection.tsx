@@ -189,6 +189,18 @@ export function NutritionWeekSection() {
                 <Bar ratio={week.avg.protein / targets.protein} color={Colors.gut} />
               </View>
             )}
+            {targets.carbs !== undefined && (
+              <View style={styles.row}>
+                <Text style={styles.label}>Carbs {week.avg.carbs}g / {targets.carbs}g</Text>
+                <Bar ratio={week.avg.carbs / targets.carbs} color={Colors.secondary} />
+              </View>
+            )}
+            {targets.fat !== undefined && (
+              <View style={styles.row}>
+                <Text style={styles.label}>Fat {week.avg.fat}g / {targets.fat}g</Text>
+                <Bar ratio={week.avg.fat / targets.fat} color={Colors.warning} />
+              </View>
+            )}
             {defs.map((d) => {
               const v = week.avgNutrients[d.id] ?? 0;
               const t = targets.nutrients?.[d.id];

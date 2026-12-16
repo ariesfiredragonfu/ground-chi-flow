@@ -42,6 +42,7 @@ import { parseLabText, type ParsedLabResult } from '../../lib/parseLabText';
 import SampleBadge from '../../components/SampleBadge';
 import { isBridgeConfigured, toFriendlyCoachError, LAB_IMPORT_UNAVAILABLE_MESSAGE } from '../../lib/grokBridge';
 import { localDateKey } from '../../lib/dates';
+import { COACH_BUBBLE_SCROLL_PADDING } from '../../constants/CoachBubble';
 
 const STORAGE_KEY = 'blood_work_entries';
 
@@ -500,7 +501,7 @@ export default function BloodWorkScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: 40 + COACH_BUBBLE_SCROLL_PADDING },
 
   screenTitle: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary, marginBottom: 4 },
   screenSub: { color: Colors.textSecondary, fontSize: 13, marginBottom: 16 },

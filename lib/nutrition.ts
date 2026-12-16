@@ -43,10 +43,17 @@ export interface NutritionDailyMeta {
 export interface NutritionTargets {
   calories?: number;
   protein?: number;
+  carbs?: number;
+  fat?: number;
   /** Daily target (goal) or limit, by nutrient id. */
   nutrients?: Record<string, number>;
   /** Glasses of water per day. */
   water?: number;
+}
+
+/** Singular/plural label for a water count display (e.g. "1 glass" not "1 glasses"). */
+export function waterCountLabel(glasses: number): string {
+  return glasses === 1 ? 'glass' : 'glasses';
 }
 
 export interface MacroTotals {
@@ -154,6 +161,9 @@ export function runNutritionSelfTest(): string[] {
 
   if (!validateMacro('calories', 500) || validateMacro('calories', 20_000)) {
     errors.push('validateMacro calories');
+  }
+  if (waterCountLabel(1) !== 'glass' || waterCountLabel(2) !== 'glasses') {
+    errors.push('waterCountLabel');
   }
   errors.push(...runDatesSelfTest());
   if (dateKeyFromDate(new Date(2026, 11, 15, 20, 30)) !== '2026-12-15') {

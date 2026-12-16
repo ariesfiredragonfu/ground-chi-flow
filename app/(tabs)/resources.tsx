@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
+import { COACH_BUBBLE_SCROLL_PADDING } from '../../constants/CoachBubble';
 import {
   DISCLAIMER,
   MEDICAL_DISCLAIMER,
@@ -230,7 +231,7 @@ export default function ResourcesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: 40 + COACH_BUBBLE_SCROLL_PADDING },
 
   screenTitle: { fontSize: 22, fontWeight: '800', color: Colors.textPrimary, marginBottom: 4 },
   screenSub: { color: Colors.textSecondary, fontSize: 13, marginBottom: 20 },

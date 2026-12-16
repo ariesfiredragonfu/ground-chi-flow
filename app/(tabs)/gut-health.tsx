@@ -38,6 +38,7 @@ import {
   GUT_DIVERSITY_TIPS,
 } from '../../constants/GutNutrition';
 import { localDateKey } from '../../lib/dates';
+import { COACH_BUBBLE_SCROLL_PADDING } from '../../constants/CoachBubble';
 
 // ── Probiotic/fermented food options ────────────────────────────────────────
 const FOOD_OPTIONS = [
@@ -350,7 +351,7 @@ function RatingPill({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.bg },
-  container: { padding: 20, paddingBottom: 40 },
+  container: { padding: 20, paddingBottom: 40 + COACH_BUBBLE_SCROLL_PADDING },
 
   screenTitle: {
     fontSize: 22,
