@@ -82,6 +82,25 @@ export async function sendToAgent(messages: ChatMessage[]): Promise<string> {
   throw new Error('No reply from agent');
 }
 
+/**
+ * Quick reachability check for the Coach bridge (any HTTP answer counts as up; only a network
+ * failure or timeout counts as down). Used to show the "resting" notice before someone types,
+ * instead of after their first question fails. Sending still tries the real call either way.
+ */
+export async function isBridgeReachable(timeoutMs = 5000): Promise<boolean> {
+  if (!isBridgeConfigured()) return false;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    await fetch(`${getBridgeUrl().replace(/\/$/, '')}/health`, { method: 'GET', signal: controller?.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function isBridgeConfigured(): boolean {
   const url = getBridgeUrl();
   return !!(url && url.startsWith('http'));
