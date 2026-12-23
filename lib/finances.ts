@@ -2,6 +2,8 @@
  * Finances log — types, validation, aggregation (device-local; no bank linking).
  */
 
+import { formatDateKey, localDateKey } from './dates';
+
 export type MoneyKind = 'income' | 'expense';
 
 export const DEFAULT_EXPENSE_CATEGORIES = [
@@ -64,34 +66,29 @@ export function sanitizeCategory(raw: string): string {
 }
 
 export function dateKeyFromDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return localDateKey(d);
 }
 
 export function monthKeyFromDate(d: Date): string {
-  return d.toISOString().slice(0, 7);
+  return localDateKey(d).slice(0, 7);
 }
 
 export function shiftMonthKey(key: string, deltaMonths: number): string {
   const [yStr, mStr] = key.split('-');
   const y = Number(yStr);
   const m = Number(mStr);
-  const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 15));
-  return monthKeyFromDate(d);
+  // Built in local time, because monthKeyFromDate reads the local calendar.
+  return monthKeyFromDate(new Date(y, m - 1 + deltaMonths, 15));
 }
 
 export function formatDisplayMonth(monthKey: string): string {
   const [yStr, mStr] = monthKey.split('-');
   const d = new Date(Date.UTC(Number(yStr), Number(mStr) - 1, 1));
-  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 export function formatDisplayDate(key: string): string {
-  const d = new Date(`${key}T12:00:00.000Z`);
-  return d.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  return formatDateKey(key);
 }
 
 export function defaultEntryDateForMonth(monthKey: string): string {
@@ -204,6 +201,14 @@ export function runFinancesSelfTest(): string[] {
     const def = defaultEntryDateForMonth(fk);
     if (!def.startsWith(fk)) errors.push('defaultEntryDateForMonth');
   }
+
+  // Evening in the Americas is already the next day (sometimes the next month) in UTC.
+  if (dateKeyFromDate(new Date(2026, 11, 22, 20, 30)) !== '2026-12-22') errors.push('dateKeyFromDate evening');
+  if (monthKeyFromDate(new Date(2026, 11, 31, 20, 30)) !== '2026-12') errors.push('monthKeyFromDate last evening of month');
+  if (shiftMonthKey('2026-12', 1) !== '2027-01') errors.push('shiftMonthKey forward');
+  if (shiftMonthKey('2026-01', -1) !== '2025-12') errors.push('shiftMonthKey back');
+  const december = new Date(2026, 11, 15).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  if (formatDisplayMonth('2026-12') !== december) errors.push('formatDisplayMonth');
 
   return errors;
 }
