@@ -1,13 +1,18 @@
 /**
  * Pricing copy for login + Dashboard.
  *
- * During beta everything is free; no gating in code. Flip USE_BETA_PRICING to false
- * after launch to restore the 14-day trial strings in TRIAL_COPY_WHEN_PAID.
+ * During beta everything is free. One switch turns on both the paid wording and the trial check:
+ * the paid launch date, EXPO_PUBLIC_PAID_PLANS_START=YYYY-MM-DD at build time. Unset or malformed
+ * means beta. Chris decides when to set it; steps are in docs/TRIAL_AND_SUBSCRIBERS.md.
  */
 
-export const USE_BETA_PRICING = true;
+import { paidPlansLive, parseStartDate } from '../lib/access';
 
-/** Used when USE_BETA_PRICING is false (post–trial launch). */
+export const PAID_PLANS_START: Date | null = parseStartDate(process.env.EXPO_PUBLIC_PAID_PLANS_START);
+
+export const USE_BETA_PRICING = !paidPlansLive(PAID_PLANS_START, new Date());
+
+/** Length of the free trial once paid plans start. */
 export const TRIAL_DAYS = 14;
 
 export const PLAN_PRICES = {
@@ -39,6 +44,21 @@ export const TRIAL_COPY_WHEN_PAID = {
   cta: 'See plans',
   sameEmail:
     'Subscribing? Create your account with the same email you use at checkout so your subscription links to it.',
+};
+
+/** Shown instead of a tab once the trial is over (components/TrialEnded.tsx). */
+export const TRIAL_ENDED_COPY = {
+  title: 'Your free trial has ended',
+  body: `Keep your routines, logs and tools for ${PLAN_PRICES.monthly} or ${PLAN_PRICES.annual}.`,
+  guestNextStep: 'Subscribe on our website, then create an account here with the same email you used at checkout.',
+  memberNextStep: (email: string) =>
+    `Subscribe on our website using ${email || 'the email you sign in with'}. New subscriptions are added by hand, so allow up to a day.`,
+  subscribeCta: 'See subscription options',
+  guestCta: 'Sign in or create an account',
+  recheckCta: "I've subscribed, check again",
+  switchAccountCta: 'Use a different account',
+  dataNote: 'Your logs are not deleted.',
+  resourcesCta: 'Resources and safety information stay free',
 };
 
 type TrialCopyActive = Pick<typeof TRIAL_COPY_WHEN_PAID, 'title' | 'body' | 'cta'> & {

@@ -20,6 +20,8 @@ import { Audio } from 'expo-av';
 import { Colors } from '../../constants/Colors';
 import { fetchCoachTts, isBridgeConfigured } from '../../lib/grokBridge';
 import { DEFAULT_COACH_VOICE_ID } from '../../constants/coachPreferences';
+import { useAccess } from '../../context/AccessContext';
+import TrialEnded, { AccessChecking } from '../../components/TrialEnded';
 
 const { Navigator } = createMaterialTopTabNavigator();
 
@@ -36,6 +38,9 @@ const SCROLL_TABS_BELOW_WIDTH = 820;
 // The floating Coach bubble is hidden where it would sit on top of controls
 // (Coach's own send button, Routines' Breathwork/Meditation Start/Stop buttons).
 const HIDE_COACH_BUBBLE_ON = ['/agent', '/routines'];
+
+// Stays open after the free trial: safety information and the medical disclaimer.
+const ALWAYS_FREE_TABS = ['resources'];
 
 /**
  * Web only: the tab pager clips its off-screen pages with overflow:hidden, but the browser can still
@@ -61,7 +66,9 @@ export default function TabLayout() {
   const pathname = usePathname();
   const { width } = useWindowDimensions();
   const scrollTabs = width < SCROLL_TABS_BELOW_WIDTH;
-  const showCoachBubble = !HIDE_COACH_BUBBLE_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const { status: access } = useAccess();
+  const locked = access === 'expired' || access === 'checking';
+  const showCoachBubble = !locked && !HIDE_COACH_BUBBLE_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   usePreventPagerDrift();
   const bubblePan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const greetingSoundRef = useRef<Audio.Sound | null>(null);
@@ -123,6 +130,15 @@ export default function TabLayout() {
   return (
     <>
       <MaterialTopTabs
+        screenLayout={({ route, children }) =>
+          !locked || ALWAYS_FREE_TABS.includes(route.name) ? (
+            <>{children}</>
+          ) : access === 'checking' ? (
+            <AccessChecking />
+          ) : (
+            <TrialEnded />
+          )
+        }
         screenOptions={{
           // Web: pager slide animation can leave panels horizontally offset briefly.
           animationEnabled: Platform.OS !== 'web',

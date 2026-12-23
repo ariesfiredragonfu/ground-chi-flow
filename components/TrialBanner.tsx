@@ -14,13 +14,24 @@ import {
   BETA_PRICING_COPY,
   PAID_AT_LAUNCH_BULLETS,
 } from '../constants/Plans';
+import { useAccess } from '../context/AccessContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function TrialBanner({ style }: { style?: ViewStyle }) {
+  const { status, daysLeft } = useAccess();
+  const { user } = useAuth();
+  // Subscribers and the admin don't need a sales banner.
+  if (status === 'full') return null;
+  const title =
+    user && status === 'trial' && daysLeft != null
+      ? `Free trial: ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
+      : TRIAL_COPY.title;
+
   return (
     <View style={[styles.wrap, style]}>
       <Ionicons name="gift-outline" size={22} color={Colors.secondary} />
       <View style={styles.textCol}>
-        <Text style={styles.title}>{TRIAL_COPY.title}</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.body}>{TRIAL_COPY.body}</Text>
         {USE_BETA_PRICING ? (
           <View style={styles.pricingBlock}>

@@ -12,6 +12,7 @@ import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { AccessProvider } from '../context/AccessContext';
 import { View, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { useFonts } from 'expo-font';
@@ -100,10 +101,12 @@ export default function RootLayout() {
   return (
     <RootErrorBoundary>
       <AuthProvider>
-        <ConfirmProvider>
-          <StatusBar style="light" backgroundColor={Colors.bg} />
-          <RootLayoutNav />
-        </ConfirmProvider>
+        <AccessProvider>
+          <ConfirmProvider>
+            <StatusBar style="light" backgroundColor={Colors.bg} />
+            <RootLayoutNav />
+          </ConfirmProvider>
+        </AccessProvider>
       </AuthProvider>
     </RootErrorBoundary>
   );
